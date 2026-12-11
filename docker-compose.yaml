@@ -1,0 +1,15 @@
+services:
+  app:
+    build:
+      context: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      KOSMIFOLIO_DATABASE_URL: sqlite:////app/data/kosmifolio.db
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+    volumes:
+      - kosmifolio_data:/app/data
+
+volumes:
+  kosmifolio_data:

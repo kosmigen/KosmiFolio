@@ -1,0 +1,17 @@
+.git
+.venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+**/*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+**/.DS_Store
+.env
+.env.*
+.idea/
+data/
+frontend/node_modules/
+frontend/dist/
+**/*.tsbuildinfo
