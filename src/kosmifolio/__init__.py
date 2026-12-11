@@ -1,0 +1,1 @@
+"""KosmiFolio fund research workspace."""
