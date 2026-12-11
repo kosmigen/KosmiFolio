@@ -1,0 +1,31 @@
+<script setup lang="ts">
+// Adapted from CoreUI Free Vue Admin Template v5.6.0. See frontend/public/licenses/coreui.txt.
+import { cilMenu } from '@coreui/icons'
+import { CIcon } from '@coreui/icons-vue'
+import { CBreadcrumb, CBreadcrumbItem, CContainer, CHeader, CHeaderToggler } from '@coreui/vue'
+import { useRoute, useRouter } from 'vue-router'
+
+defineProps<{ sidebarVisible: boolean }>()
+const emit = defineEmits<{ toggleSidebar: [] }>()
+const route = useRoute()
+const router = useRouter()
+</script>
+
+<template>
+  <CHeader position="sticky" class="mb-4 p-0">
+    <CContainer class="justify-content-start gap-3 px-3 px-md-4" fluid>
+      <CHeaderToggler
+        aria-label="切换侧边栏"
+        aria-controls="workspace-sidebar"
+        :aria-expanded="sidebarVisible"
+        @click="emit('toggleSidebar')"
+      >
+        <CIcon :icon="cilMenu" size="lg" />
+      </CHeaderToggler>
+      <CBreadcrumb class="mb-0" aria-label="当前位置">
+        <CBreadcrumbItem :href="router.resolve({ name: 'compare' }).href">KosmiFolio</CBreadcrumbItem>
+        <CBreadcrumbItem active>{{ route.meta.title }}</CBreadcrumbItem>
+      </CBreadcrumb>
+    </CContainer>
+  </CHeader>
+</template>
