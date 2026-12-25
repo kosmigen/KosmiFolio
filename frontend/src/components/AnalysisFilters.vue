@@ -1,34 +1,53 @@
 <script setup lang="ts">
-import { CButton, CCard, CCardBody, CCol, CFormInput, CFormLabel, CFormSelect, CRow } from '@coreui/vue'
+import { CButton, CCard, CCardBody, CFormInput, CFormLabel, CFormSelect, CSpinner } from '@coreui/vue'
+import { ref } from 'vue'
 import { periodLabels, type Period } from '../api/analyses'
+import type { FundChoice } from '../api/research'
+import FundPicker from './FundPicker.vue'
 
-defineProps<{ busy: boolean }>()
-const codes = defineModel<string>('codes', { required: true })
+defineProps<{ busy: boolean; hasResult: boolean; demo: boolean }>()
+const funds = defineModel<FundChoice[]>('funds', { required: true })
+const asOf = defineModel<string>('asOf', { required: true })
 const period = defineModel<Period>('period', { required: true })
-const emit = defineEmits<{ analyze: []; demo: [] }>()
+const emit = defineEmits<{ analyze: []; preview: []; restart: [] }>()
+const picker = ref<InstanceType<typeof FundPicker>>()
+defineExpose({ hide: () => picker.value?.hide(), show: () => picker.value?.show() })
 </script>
 
 <template>
   <CCard>
     <CCardBody>
-      <form @submit.prevent="emit('analyze')">
-        <CRow class="align-items-end g-3">
-          <CCol :xs="12" :sm="6" :xl="6">
-            <CFormLabel for="fund-codes">基金代码</CFormLabel>
-            <CFormInput id="fund-codes" v-model="codes" placeholder="如 005827，110011" autocomplete="off" :disabled="busy" />
-          </CCol>
-          <CCol :xs="12" :sm="6" :xl="2">
-            <CFormLabel for="comparison-period">比较区间</CFormLabel>
-            <CFormSelect id="comparison-period" v-model="period" :disabled="busy">
-              <option v-for="(label, value) in periodLabels" :key="value" :value="value">{{ label }}</option>
-            </CFormSelect>
-          </CCol>
-          <CCol :xs="12" :xl="4" class="d-flex flex-wrap gap-2">
-            <CButton type="submit" color="primary" :disabled="busy">{{ busy ? '分析中…' : '运行对比' }}</CButton>
-            <CButton type="button" color="secondary" variant="outline" :disabled="busy" @click="emit('demo')">查看示例</CButton>
-          </CCol>
-        </CRow>
+      <FundPicker ref="picker" v-model="funds" :busy="busy" :has-result="hasResult" :demo="demo"
+        @preview="emit('preview')" @restart="emit('restart')" />
+      <form class="criteria" @submit.prevent="emit('analyze')">
+        <div>
+          <CFormLabel for="comparison-period">区间</CFormLabel>
+          <CFormSelect id="comparison-period" v-model="period" :disabled="busy">
+            <option v-for="(label, value) in periodLabels" :key="value" :value="value">{{ label }}</option>
+          </CFormSelect>
+        </div>
+        <div>
+          <CFormLabel for="as-of">截止日</CFormLabel>
+          <CFormInput id="as-of" v-model="asOf" type="date" :disabled="busy" />
+        </div>
+        <CButton type="submit" color="primary" :disabled="busy || !funds.length">
+          <CSpinner v-if="busy" size="sm" aria-hidden="true" />对比
+        </CButton>
       </form>
     </CCardBody>
   </CCard>
 </template>
+
+<style scoped>
+.card { container-type: inline-size; }
+.criteria { margin-top: 1.15rem; padding-top: 1rem; border-top: 1px solid var(--cui-border-color); display: grid; grid-template-columns: minmax(7.4rem, 1fr) minmax(9.25rem, 1.25fr) minmax(5.35rem, .85fr); gap: .75rem; align-items: end; }
+.criteria label { font-size: .85rem; color: #4e5a72; margin-bottom: .4rem; }
+.criteria :is(input, select, button) { min-width: 0; min-height: 2.65rem; border-radius: .5rem; }
+.criteria input { max-width: 100%; }
+@container (max-width: 26rem) {
+  .criteria { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: .625rem; }
+  .criteria :is(select, input) { font-size: .9rem; padding-left: .45rem; }
+  .criteria select { padding-right: 1.4rem; background-position: right .4rem center; }
+  .criteria button { grid-column: 1 / -1; }
+}
+</style>

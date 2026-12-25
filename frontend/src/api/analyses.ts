@@ -2,6 +2,7 @@ export type Period = '3m' | '6m' | '1y' | '3y'
 export type DataMode = 'live' | 'demo'
 
 export interface AnalysisConditions {
+  /** One or more distinct codes, ordered as selected. */
   fund_codes: string[]
   period: Period
   mode: DataMode
@@ -18,9 +19,13 @@ export interface FundAnalysis {
   source: string
   fetched_at: string
   latest_available_date: string
+  excluded_dates_count: number | null
+  stale: boolean | null
 }
 
 export interface AnalysisResult {
+  schema_version: number
+  source_screening_id: string | null
   id: string | null
   parent_id: string | null
   created_at: string | null
@@ -35,6 +40,9 @@ export interface AnalysisResult {
 }
 
 export interface AnalysisSummary {
+  kind: 'comparison'
+  parent_id: string | null
+  source_screening_id: string | null
   id: string
   created_at: string
   conditions: AnalysisConditions
@@ -45,12 +53,14 @@ export const periodLabels: Record<Period, string> = {
   '3m': '近三个月', '6m': '近六个月', '1y': '近一年', '3y': '近三年',
 }
 
-async function request<T>(path: string, data?: object): Promise<T> {
-  const response = await fetch('/api' + path, data ? {
-    method: 'POST',
+export const demoCodes = ['990901', '990902', '990903']
+
+export async function request<T>(path: string, data?: object, method = data ? 'POST' : 'GET'): Promise<T> {
+  const response = await fetch('/api' + path, {
+    method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
-  } : undefined)
+  })
   const body = await response.json().catch(() => null)
   if (!response.ok || body === null) {
     const detail = body?.detail
@@ -64,15 +74,14 @@ async function request<T>(path: string, data?: object): Promise<T> {
 }
 
 export const getExample = () => request<AnalysisResult>('/examples/comparison')
-export const getHistory = () => request<AnalysisSummary[]>('/analyses')
 export const getAnalysis = (id: string) => request<AnalysisResult>('/analyses/' + encodeURIComponent(id))
 export const getHealth = () => request<{ model_enabled: boolean }>('/health')
 export const runAnalysis = (conditions: AnalysisConditions) => request<AnalysisResult>('/analyses', conditions)
-export const followUp = (message: string, analysis: AnalysisResult) => request<{
+export const followUp = (message: string, conditions: AnalysisConditions, previousId?: string | null) => request<{
   message: string
   analysis: AnalysisResult
 }>('/analyses/chat', {
   message,
-  previous_id: analysis.id,
-  conditions: analysis.conditions,
+  previous_id: previousId,
+  conditions,
 })

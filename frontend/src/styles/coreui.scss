@@ -18,3 +18,28 @@ body {
 .sidebar-header {
   min-height: calc(4rem + 1px);
 }
+
+.research-space {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.15rem;
+  align-items: start;
+
+  .card {
+    --cui-card-border-radius: 1rem;
+    --cui-card-border-color: #dce2ec;
+    --cui-card-spacer-x: clamp(1rem, 1.7vw, 1.5rem);
+    --cui-card-spacer-y: clamp(1rem, 1.5vw, 1.35rem);
+    box-shadow: 0 3px 12px rgb(31 55 90 / 3%);
+  }
+
+  .research-results { container-type: inline-size; }
+  .research-form, .research-results { min-width: 0; }
+
+  @media (min-width: 840px) {
+    grid-template-columns: minmax(0, 1fr) clamp(20rem, 39%, 30rem);
+    grid-template-rows: max-content 1fr;
+    .agent-area { grid-row: 1 / 3; grid-column: 2; align-self: stretch; }
+    .research-results { grid-column: 1; }
+  }
+}

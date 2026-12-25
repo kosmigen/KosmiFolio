@@ -1,109 +1,114 @@
 <script setup lang="ts">
-import {
-  CAlert, CBadge, CCard, CCardBody, CCardFooter, CCardHeader, CCol, CRow, CSpinner,
-  CTable, CTableBody, CTableDataCell, CTableHead, CTableHeaderCell, CTableRow,
-} from '@coreui/vue'
-import { defineAsyncComponent, onMounted, ref, shallowRef, watch } from 'vue'
+import { CAlert, CBadge, CCard, CCardBody, CSpinner } from '@coreui/vue'
+import { computed, defineAsyncComponent, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  followUp, getAnalysis, getExample, getHealth, periodLabels, runAnalysis,
-  type AnalysisResult, type Period,
+  demoCodes, followUp, getAnalysis, getExample, getHealth, periodLabels, runAnalysis,
+  type AnalysisConditions, type AnalysisResult, type Period,
 } from '../api/analyses'
+import type { FundChoice } from '../api/research'
 import AnalysisFilters from '../components/AnalysisFilters.vue'
 import ChatPanel from '../components/ChatPanel.vue'
+import { reportFor, type ChatMessage } from '../components/chat'
 
 const ComparisonChart = defineAsyncComponent(() => import('../components/ComparisonChart.vue'))
 const route = useRoute()
 const router = useRouter()
-const codes = ref('005827，110011')
+const filters = ref<InstanceType<typeof AnalysisFilters>>()
+const funds = ref<FundChoice[]>([])
+const asOf = ref('')
 const period = ref<Period>('1y')
 const result = shallowRef<AnalysisResult>()
 const pending = ref(false)
 const modelEnabled = ref(false)
 const error = ref('')
-const messages = ref<{ role: 'user' | 'assistant'; text: string }[]>([])
-const demoCodes = ['990901', '990902', '990903']
+const messages = ref<ChatMessage[]>([])
+const demo = computed(() => funds.value.length ? demoCodes.includes(funds.value[0].code) : result.value?.conditions.mode === 'demo')
+const form = computed<AnalysisConditions>(() => ({
+  fund_codes: funds.value.map(fund => fund.code),
+  period: period.value,
+  as_of: asOf.value || null,
+  mode: demo.value ? 'demo' : 'live',
+}))
+const draft = computed(() => {
+  const conditions = result.value?.conditions
+  return conditions && (form.value.fund_codes.join() !== conditions.fund_codes.join()
+    || period.value !== conditions.period || asOf.value !== (conditions.as_of ?? ''))
+})
+const displayTime = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
+
+watch(form, () => { error.value = '' })
 
 function describeError(cause: unknown) {
   return cause instanceof Error ? cause.message : '请求失败，请重试。'
 }
 
+function reset() {
+  filters.value?.hide()
+  funds.value = []
+  period.value = '1y'
+  asOf.value = ''
+  error.value = ''
+  messages.value = []
+  result.value = undefined
+}
+
+function restart() {
+  if (route.query.analysis) void router.replace({ name: 'compare' })
+  else reset()
+}
+
 function showResult(analysis: AnalysisResult, syncForm = true) {
   result.value = analysis
   if (syncForm) {
-    codes.value = analysis.conditions.fund_codes.join('，')
+    filters.value?.hide()
+    funds.value = analysis.funds.map(fund => ({ code: fund.fund_code, name: fund.fund_name }))
     period.value = analysis.conditions.period
+    asOf.value = analysis.conditions.as_of ?? ''
   }
 }
 
-async function showSaved(analysis: AnalysisResult) {
-  if (route.name !== 'compare') return
-  showResult(analysis)
-  if (analysis.id) {
-    await router.replace({ name: 'compare', query: { analysis: analysis.id } })
-  }
-}
-
-async function submitComparison(demo = false) {
-  const fundCodes = demo ? demoCodes.slice(0, 2) : codes.value.trim().split(/[，,、\s]+/).filter(Boolean)
-  if (!fundCodes.length || fundCodes.length > 5 || fundCodes.some((code) => !/^\d{6}$/.test(code))) {
-    error.value = '请输入 1 至 5 个六位基金代码，用逗号或空格分隔。'
-    return
-  }
-  if (new Set(fundCodes).size !== fundCodes.length) {
-    error.value = '每只基金只需输入一次。'
-    return
-  }
-
+async function submit(action: 'compare' | 'preview' | 'chat', message = '') {
+  if (pending.value) return
+  const current = action === 'chat' ? result.value : undefined
+  const conditions = current?.conditions ?? form.value
+  if (action !== 'preview' && !conditions.fund_codes.length) return
   pending.value = true
   error.value = ''
+  if (message) messages.value.push({ role: 'user', text: message })
   try {
-    const analysis = await runAnalysis({
-      fund_codes: fundCodes,
-      period: demo ? '1y' : period.value,
-      mode: fundCodes.every((code) => demoCodes.includes(code)) ? 'demo' : 'live',
-    })
-    messages.value = []
-    await showSaved(analysis)
+    let analysis: AnalysisResult
+    if (action === 'preview') {
+      analysis = await getExample()
+    } else if (action === 'chat') {
+      const reply = await followUp(message, conditions, current?.id)
+      analysis = reply.analysis
+      messages.value.push({ role: 'assistant', text: reply.message, report: reportFor(analysis) })
+    } else {
+      analysis = await runAnalysis(conditions)
+    }
+    if (!message) messages.value = []
+    if (route.name !== 'compare') return
+    showResult(analysis, !current || !draft.value)
+    if (analysis.id) await router.replace({ name: 'compare', query: { analysis: analysis.id } })
   } catch (cause) {
-    error.value = describeError(cause)
+    if (message) messages.value.push({ role: 'assistant', text: describeError(cause), error: true })
+    else error.value = describeError(cause)
   } finally {
     pending.value = false
   }
-}
-
-async function submitFollowup(message: string) {
-  if (!result.value || pending.value) return
-  pending.value = true
-  error.value = ''
-  messages.value.push({ role: 'user', text: message })
-  try {
-    const reply = await followUp(message, result.value)
-    await showSaved(reply.analysis)
-    messages.value.push({ role: 'assistant', text: reply.message })
-  } catch (cause) {
-    messages.value.push({ role: 'assistant', text: describeError(cause) })
-  } finally {
-    pending.value = false
-  }
-}
-
-function percentage(value: number) {
-  return (value > 0 ? '+' : '') + value.toFixed(2) + '%'
 }
 
 watch(() => route.query.analysis, async (id, _previous, onCleanup) => {
   if (route.name !== 'compare' || (typeof id === 'string' && id === result.value?.id)) return
+  reset()
+  pending.value = typeof id === 'string'
+  if (typeof id !== 'string') return
   let current = true
   onCleanup(() => { current = false })
-  pending.value = true
-  error.value = ''
   try {
-    const analysis = typeof id === 'string' ? await getAnalysis(id) : await getExample()
-    if (current) {
-      messages.value = []
-      showResult(analysis, typeof id === 'string')
-    }
+    const analysis = await getAnalysis(id)
+    if (current) showResult(analysis)
   } catch (cause) {
     if (current) error.value = describeError(cause)
   } finally {
@@ -117,90 +122,48 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
-    <div>
-      <h1 class="h3 mb-1">基金对比</h1>
-      <p class="text-body-secondary mb-0">比较共同日期内的单位净值变化与回撤。</p>
-    </div>
-    <div v-if="result" class="d-flex flex-wrap align-items-center gap-2 small">
-      <CBadge :color="result.conditions.mode === 'demo' ? 'secondary' : 'success'">
-        {{ result.conditions.mode === 'demo' ? '示例数据' : '公开净值' }}
-      </CBadge>
-      <span class="text-body-secondary">数据截止 <time :datetime="result.effective_end">{{ result.effective_end }}</time></span>
-    </div>
-  </div>
-
-  <AnalysisFilters v-model:codes="codes" v-model:period="period" :busy="pending" @analyze="submitComparison()" @demo="submitComparison(true)" />
-  <CAlert v-if="error" color="danger" class="mt-4">{{ error }}</CAlert>
-
-  <CRow class="g-4 mt-0">
-    <CCol :xs="12" :xl="8" :aria-busy="pending">
-      <template v-if="result">
-        <CCard class="mb-4">
-          <CCardBody>
-            <CRow class="align-items-start g-2 mb-3">
-              <CCol>
-                <h2 class="h5 card-title mb-0">单位净值变化</h2>
-                <div class="small text-body-secondary">
-                  {{ result.effective_start }} 至 {{ result.effective_end }} · {{ result.dates.length }} 个共同净值日
-                </div>
-              </CCol>
-              <CCol xs="auto">
-                <CBadge color="primary">{{ periodLabels[result.conditions.period] }}</CBadge>
-              </CCol>
-            </CRow>
-            <ComparisonChart :analysis="result" />
-          </CCardBody>
-          <CCardFooter class="small text-body-secondary">
-            以共同起始日为基准计算单位净值变化，未计入现金分红。
-          </CCardFooter>
-        </CCard>
-        <CCard>
-          <CCardHeader><h2 class="h6 mb-0">指标对比</h2></CCardHeader>
-          <CCardBody>
-            <CTable align="middle" class="mb-0 border" hover responsive>
-              <CTableHead class="text-nowrap">
-                <CTableRow>
-                  <CTableHeaderCell scope="col" class="bg-body-secondary">基金</CTableHeaderCell>
-                  <CTableHeaderCell scope="col" class="bg-body-secondary text-end">区间变化</CTableHeaderCell>
-                  <CTableHeaderCell scope="col" class="bg-body-secondary text-end">最大回撤</CTableHeaderCell>
-                  <CTableHeaderCell scope="col" class="bg-body-secondary text-end">期末单位净值</CTableHeaderCell>
-                </CTableRow>
-              </CTableHead>
-              <CTableBody class="text-nowrap">
-                <CTableRow v-for="fund in result.funds" :key="fund.fund_code">
-                  <CTableHeaderCell scope="row">
-                    {{ fund.fund_name }}
-                    <small v-if="fund.fund_name !== fund.fund_code" class="text-body-secondary ms-1">{{ fund.fund_code }}</small>
-                  </CTableHeaderCell>
-                  <CTableDataCell class="text-end" :class="{ 'text-success': fund.nav_change_pct > 0, 'text-danger': fund.nav_change_pct < 0 }">
-                    {{ percentage(fund.nav_change_pct) }}
-                  </CTableDataCell>
-                  <CTableDataCell class="text-end text-danger">{{ percentage(fund.max_drawdown_pct) }}</CTableDataCell>
-                  <CTableDataCell class="text-end">{{ fund.latest_nav.toFixed(4) }}</CTableDataCell>
-                </CTableRow>
-              </CTableBody>
-            </CTable>
-            <CAlert v-for="warning in result.warnings" :key="warning" color="warning" class="mt-3 mb-0">{{ warning }}</CAlert>
-            <details class="small text-body-secondary mt-3">
-              <summary>数据来源与区间</summary>
-              <p class="mt-2 mb-1">申请区间 {{ result.requested_start }} 至 {{ result.requested_end }}</p>
-              <ul class="mb-0"><li v-for="fund in result.funds" :key="fund.fund_code">
-                {{ fund.fund_name }} · {{ fund.source }} · 最新可用净值日 {{ fund.latest_available_date }}
-              </li></ul>
-            </details>
-          </CCardBody>
-        </CCard>
-      </template>
-      <CCard v-else>
-        <CCardBody class="text-body-secondary" aria-live="polite">
-          <CSpinner v-if="pending" size="sm" class="me-2" aria-hidden="true" />
-          {{ pending ? '正在加载比较结果…' : '输入基金代码后运行对比。' }}
+  <div class="research-space">
+    <section class="research-form">
+      <AnalysisFilters ref="filters" v-model:funds="funds" v-model:as-of="asOf" v-model:period="period"
+        :busy="pending" :has-result="!!result" :demo="demo"
+        @analyze="submit('compare')" @preview="submit('preview')" @restart="restart" />
+      <CAlert v-if="error" color="danger" class="mt-3 mb-0">{{ error }}</CAlert>
+    </section>
+    <ChatPanel :available="!!result || !!funds.length" :result="result" :selection="funds"
+      :busy="pending" :draft="draft" :model-enabled="modelEnabled" :messages="messages"
+      @select-funds="filters?.show()" @submit="submit('chat', $event)" />
+    <section v-if="result || pending" class="research-results" :aria-busy="pending">
+      <CCard v-if="result">
+        <CCardBody>
+          <ComparisonChart :analysis="result">
+            <h2 class="h5 mb-0">单位净值变化</h2>
+            <CBadge v-if="result.conditions.mode === 'demo'" color="secondary">{{ result.id ? '示例数据' : '示例预览' }}</CBadge>
+            <CBadge v-if="draft" color="warning" class="text-dark" role="status">条件未应用</CBadge>
+            <RouterLink v-if="result.source_screening_id" class="small"
+              :to="{ name: 'screening', query: { screening: result.source_screening_id } }">原筛选</RouterLink>
+            <span class="small text-body-secondary ms-sm-auto">{{ result.effective_start }} – {{ result.effective_end }}</span>
+            <template #warnings>
+              <CAlert v-for="warning in result.warnings" :key="warning" color="warning" class="mt-3 mb-0">{{ warning }}</CAlert>
+            </template>
+          </ComparisonChart>
+          <details class="small text-body-secondary mt-3">
+            <summary>数据来源</summary>
+            <div class="my-2">
+              {{ periodLabels[result.conditions.period] }} · 申请区间 {{ result.requested_start }} 至 {{ result.requested_end }}
+              · {{ result.dates.length }} 个共同净值日 · 不含现金分红
+            </div>
+            <ul class="mb-0 ps-3">
+              <li v-for="fund in result.funds" :key="fund.fund_code" class="mb-2">
+                {{ fund.fund_code }} · {{ fund.source }} · 最新可用净值日 {{ fund.latest_available_date }}
+                <br />取数时间 <time :datetime="fund.fetched_at">{{ displayTime.format(new Date(fund.fetched_at)) }}</time>
+                <strong v-if="fund.stale">（过期缓存）</strong> ·
+                {{ fund.excluded_dates_count == null ? '旧记录未统计排除日期' : '申请区间内排除 ' + fund.excluded_dates_count + ' 个有效净值日' }}
+              </li>
+            </ul>
+          </details>
         </CCardBody>
       </CCard>
-    </CCol>
-    <CCol :xs="12" :xl="4">
-      <ChatPanel :available="!!result" :busy="pending" :model-enabled="modelEnabled" :messages="messages" @submit="submitFollowup" />
-    </CCol>
-  </CRow>
+      <CSpinner v-else size="sm" aria-label="加载对比结果" />
+    </section>
+  </div>
 </template>

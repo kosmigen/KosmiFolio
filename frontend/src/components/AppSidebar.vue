@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Adapted from CoreUI Free Vue Admin Template v5.6.0. See frontend/public/licenses/coreui.txt.
-import { cilChartLine, cilHistory } from '@coreui/icons'
+import { cilChartLine, cilFilter, cilHistory, cilStar } from '@coreui/icons'
 import { CIcon } from '@coreui/icons-vue'
 import { CCloseButton, CSidebar, CSidebarBrand, CSidebarHeader, CSidebarNav } from '@coreui/vue'
 
@@ -13,6 +13,7 @@ const emit = defineEmits<{ navigate: [] }>()
     id="workspace-sidebar"
     class="border-end"
     color-scheme="dark"
+    size="sm"
     position="fixed"
     :visible="visible"
     @visible-change="visible = $event"
@@ -25,6 +26,16 @@ const emit = defineEmits<{ navigate: [] }>()
       <li class="nav-item">
         <RouterLink :to="{ name: 'compare' }" class="nav-link" active-class="active" @click="emit('navigate')">
           <CIcon custom-class-name="nav-icon" :icon="cilChartLine" />基金对比
+        </RouterLink>
+      </li>
+      <li class="nav-item">
+        <RouterLink :to="{ name: 'watchlist' }" class="nav-link" active-class="active" @click="emit('navigate')">
+          <CIcon custom-class-name="nav-icon" :icon="cilStar" />自选基金池
+        </RouterLink>
+      </li>
+      <li class="nav-item">
+        <RouterLink :to="{ name: 'screening' }" class="nav-link" active-class="active" @click="emit('navigate')">
+          <CIcon custom-class-name="nav-icon" :icon="cilFilter" />条件筛选
         </RouterLink>
       </li>
       <li class="nav-item">

@@ -22,10 +22,14 @@ const router = useRouter()
       >
         <CIcon :icon="cilMenu" size="lg" />
       </CHeaderToggler>
-      <CBreadcrumb class="mb-0" aria-label="当前位置">
+      <h1 v-if="route.name === 'compare' || route.name === 'screening'" class="h5 mb-0">
+        <RouterLink class="text-reset text-decoration-none" :to="{ name: route.name }">{{ route.meta.title }}</RouterLink>
+      </h1>
+      <CBreadcrumb v-else class="mb-0" aria-label="当前位置">
         <CBreadcrumbItem :href="router.resolve({ name: 'compare' }).href">KosmiFolio</CBreadcrumbItem>
         <CBreadcrumbItem active>{{ route.meta.title }}</CBreadcrumbItem>
       </CBreadcrumb>
+      <div id="agent-actions" class="ms-auto" />
     </CContainer>
   </CHeader>
 </template>
