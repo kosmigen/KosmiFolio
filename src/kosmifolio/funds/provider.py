@@ -30,18 +30,27 @@ class FundSession(Session):
 
 
 @cache
-def history_api():
+def fund_api():
     from efinance.fund import getter
 
     # efinance 0.5.9 uses this module-level session for fund history.
     getter.fund_session = FundSession()
-    return getter.get_quote_history
+    return getter
 
 
 class EFinanceProvider:
+    def name(self, code: str) -> str:
+        try:
+            name = fund_api().get_base_info(code).get("基金简称")
+            if isinstance(name, str) and name.strip():
+                return name.strip()
+        except Exception as exc:
+            logger.info("Fund name unavailable for %s (%s)", code, type(exc).__name__)
+        return code
+
     def history(self, code: str) -> FundSeries:
         try:
-            rows = history_api()(code)
+            rows = fund_api().get_quote_history(code)
             dates = rows["日期"]
             values = rows["单位净值"]
         except Exception as exc:
@@ -59,7 +68,8 @@ class EFinanceProvider:
                 points[day] = value
         if not points:
             raise FundDataUnavailable(f"基金 {code} 没有可用的单位净值记录。")
-        return FundSeries(code, code, points, "天天基金 · efinance", datetime.now(UTC).isoformat())
+        fetched_at = datetime.now(UTC).isoformat()
+        return FundSeries(code, self.name(code), points, "天天基金 · efinance", fetched_at)
 
 
 def demo_history(code: str) -> FundSeries:

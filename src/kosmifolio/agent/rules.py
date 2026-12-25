@@ -7,9 +7,20 @@ PERIOD_WORDS = {
     "三个月": "3m", "3个月": "3m", "六个月": "6m", "6个月": "6m", "半年": "6m",
     "一年": "1y", "1年": "1y", "三年": "3y", "3年": "3y",
 }
-ORDINALS = {character: index for index, character in enumerate("一二三四五", start=1)}
+ORDINALS = {character: index for index, character in enumerate("一二三四五六七八九", start=1)}
 PERIOD_PATTERN = re.compile(r"(?:把区间)?(?:改成|改为|切换到|切换为|换成|改看|查看|看)?(?:最近|近)?(三个月|3个月|六个月|6个月|半年|一年|1年|三年|3年)")
-REMOVE_PATTERN = re.compile(r"(?:删掉|删除|移除|去掉)第(一|二|三|四|五|[1-5])只(?:基金)?")
+REMOVE_PATTERN = re.compile(
+    r"(?:删掉|删除|移除|去掉)第([0-9]+|[一二三四五六七八九]?十[一二三四五六七八九]?|[一二三四五六七八九])只(?:基金)?"
+)
+
+
+def position(value: str) -> int:
+    if value.isascii():
+        return int(value)
+    tens, separator, units = value.partition("十")
+    if not separator:
+        return ORDINALS[value]
+    return 10 * ORDINALS.get(tens, 1) + ORDINALS.get(units, 0)
 
 
 @dataclass(frozen=True)
@@ -18,8 +29,13 @@ class FollowupEdit:
     remove_positions: tuple[int, ...] = ()
 
 
-def parse_followup(message: str) -> FollowupEdit | None:
+def parse_followup(message: str, current_period: str = "1y") -> FollowupEdit | None:
     normalized = re.sub(r"\s+", "", message).strip("。.!！?？")
+    start = re.fullmatch(r"(?:请)?(?:帮我)?(?:对比|比较|分析)(?:一下)?(?:已选基金)?(.*)", normalized)
+    if start:
+        normalized = start[1]
+        if not normalized:
+            return FollowupEdit(current_period)
     clauses = re.split(r"[，,、]|并且|然后|再", normalized)
     period = None
     positions = []
@@ -30,8 +46,7 @@ def parse_followup(message: str) -> FollowupEdit | None:
                 return None
             period = next_period
         elif matched := REMOVE_PATTERN.fullmatch(clause):
-            value = matched[1]
-            positions.append(int(value) if value.isascii() else ORDINALS[value])
+            positions.append(position(matched[1]))
         else:
             return None
     return FollowupEdit(period, tuple(positions))

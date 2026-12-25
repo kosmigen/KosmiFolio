@@ -20,3 +20,21 @@ class AnalysisSnapshot(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     created_at: Mapped[str] = mapped_column(String(40), index=True, nullable=False)
     payload: Mapped[dict] = mapped_column(JSON, nullable=False)
+
+
+class WatchlistFund(Base):
+    __tablename__ = "watchlist_funds"
+
+    code: Mapped[str] = mapped_column(String(6), primary_key=True)
+    name: Mapped[str] = mapped_column(String(128))
+    added_at: Mapped[str] = mapped_column(String(40))
+    note: Mapped[str] = mapped_column(String(300))
+    error: Mapped[str | None] = mapped_column(String(300))
+
+
+class ScreeningSnapshot(Base):
+    __tablename__ = "screening_snapshots"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    created_at: Mapped[str] = mapped_column(String(40), index=True)
+    payload: Mapped[dict] = mapped_column(JSON)

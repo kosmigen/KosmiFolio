@@ -1,0 +1,58 @@
+{
+  "id": "aabbccdd00112233445566778899aabb",
+  "parent_id": null,
+  "created_at": "2026-02-06T01:00:00Z",
+  "conditions": {
+    "fund_codes": [
+      "000001",
+      "000002"
+    ],
+    "period": "3m",
+    "as_of": "2026-02-05",
+    "mode": "live"
+  },
+  "requested_start": "2025-11-05",
+  "requested_end": "2026-02-05",
+  "effective_start": "2026-02-02",
+  "effective_end": "2026-02-05",
+  "dates": [
+    "2026-02-02",
+    "2026-02-04",
+    "2026-02-05"
+  ],
+  "funds": [
+    {
+      "fund_code": "000001",
+      "fund_name": "000001",
+      "nav_change_pct": 0.0,
+      "max_drawdown_pct": -20.0,
+      "latest_nav": 1.0,
+      "values": [
+        0.0,
+        25.0,
+        0.0
+      ],
+      "source": "测试固定数据",
+      "fetched_at": "2026-02-06T00:00:00Z",
+      "latest_available_date": "2026-02-05"
+    },
+    {
+      "fund_code": "000002",
+      "fund_name": "000002",
+      "nav_change_pct": 10.0,
+      "max_drawdown_pct": -12.0,
+      "latest_nav": 1.1,
+      "values": [
+        0.0,
+        25.0,
+        10.0
+      ],
+      "source": "测试固定数据",
+      "fetched_at": "2026-02-06T00:00:00Z",
+      "latest_available_date": "2026-02-05"
+    }
+  ],
+  "warnings": [
+    "部分基金的历史净值未覆盖整个区间，结果以共同日期为准。"
+  ]
+}

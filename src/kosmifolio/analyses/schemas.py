@@ -1,7 +1,9 @@
 from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
+
+from ..funds.provider import DEMO_CODES
 
 
 FundCode = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9]{6}$")]
@@ -9,8 +11,10 @@ Period = Literal["3m", "6m", "1y", "3y"]
 DataMode = Literal["live", "demo"]
 
 
-class AnalysisConditions(BaseModel):
-    fund_codes: list[FundCode] = Field(min_length=1, max_length=5)
+class StoredConditions(BaseModel):
+    """The shape saved before reserved code checks were introduced."""
+
+    fund_codes: list[FundCode] = Field(min_length=1)
     period: Period = "1y"
     as_of: date | None = None
     mode: DataMode = "live"
@@ -23,6 +27,17 @@ class AnalysisConditions(BaseModel):
         return codes
 
 
+class AnalysisConditions(StoredConditions):
+    @model_validator(mode="after")
+    def check_mode(self):
+        demo = [code in DEMO_CODES for code in self.fund_codes]
+        if any(demo) and not all(demo):
+            raise ValueError("示例基金与公开基金不能混用，请分别对比。")
+        if all(demo) != (self.mode == "demo"):
+            raise ValueError("基金代码与数据模式不匹配，990901 至 990903 仅用于示例。")
+        return self
+
+
 class FundAnalysis(BaseModel):
     fund_code: str
     fund_name: str
@@ -33,13 +48,17 @@ class FundAnalysis(BaseModel):
     source: str
     fetched_at: datetime
     latest_available_date: date
+    excluded_dates_count: int | None = None
+    stale: bool | None = None
 
 
 class AnalysisResult(BaseModel):
+    schema_version: int = 1
+    source_screening_id: str | None = None
     id: str | None = None
     parent_id: str | None = None
     created_at: datetime | None = None
-    conditions: AnalysisConditions
+    conditions: StoredConditions
     requested_start: date
     requested_end: date
     effective_start: date
@@ -50,9 +69,12 @@ class AnalysisResult(BaseModel):
 
 
 class AnalysisSummary(BaseModel):
+    kind: Literal["comparison"] = "comparison"
+    parent_id: str | None = None
+    source_screening_id: str | None = None
     id: str
     created_at: datetime
-    conditions: AnalysisConditions
+    conditions: StoredConditions
     effective_end: date
 
 

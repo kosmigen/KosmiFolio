@@ -1,9 +1,9 @@
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
-from ..analyses.schemas import AnalysisConditions, AnalysisResult, FollowupRequest, FollowupResult, Period
+from ..analyses.schemas import AnalysisConditions, AnalysisResult, FollowupRequest, FollowupResult, Period, StoredConditions
 from ..analyses.service import AnalysisService
 from ..config import Settings
 from .rules import PERIOD_LABELS, FollowupEdit, parse_followup
@@ -24,24 +24,26 @@ class ModelEdit(BaseModel):
 
 class FollowupState(TypedDict, total=False):
     message: str
-    conditions: AnalysisConditions
+    conditions: StoredConditions
     parent_id: str | None
+    source_screening_id: str | None
     result: AnalysisResult
+
+
+def structured_model(settings: Settings, schema: type[BaseModel]):
+    if not settings.model_enabled:
+        return None
+    from langchain_openai import ChatOpenAI
+
+    return ChatOpenAI(
+        model=settings.openai_model, api_key=settings.openai_api_key, timeout=15, max_retries=0,
+    ).with_structured_output(schema, method="json_schema", strict=True)
 
 
 class ResearchAgent:
     def __init__(self, service: AnalysisService, settings: Settings):
         self.service = service
-        self.model = None
-        if settings.model_enabled:
-            from langchain_openai import ChatOpenAI
-
-            self.model = ChatOpenAI(
-                model=settings.openai_model,
-                api_key=settings.openai_api_key,
-                timeout=15,
-                max_retries=0,
-            ).with_structured_output(ModelEdit, method="json_schema", strict=True)
+        self.model = structured_model(settings, ModelEdit)
 
         graph = StateGraph(FollowupState)
         graph.add_node("interpret", self.interpret)
@@ -54,7 +56,7 @@ class ResearchAgent:
     def interpret(self, state: FollowupState) -> dict:
         message = state["message"]
         current = state["conditions"]
-        edit = parse_followup(message)
+        edit = parse_followup(message, current.period)
         if edit is None and self.model is not None:
             try:
                 command = self.model.invoke([
@@ -75,24 +77,29 @@ class ResearchAgent:
         codes = [code for index, code in enumerate(current.fund_codes, start=1) if index not in positions]
         if not codes:
             raise FollowupError("请至少保留一只基金。")
-        return {"conditions": AnalysisConditions(
-            fund_codes=codes,
-            period=edit.period or current.period,
-            as_of=current.as_of,
-            mode=current.mode,
-        )}
+        try:
+            conditions = AnalysisConditions(
+                fund_codes=codes, period=edit.period or current.period, as_of=current.as_of, mode=current.mode,
+            )
+        except ValidationError as exc:
+            raise FollowupError("原记录含有与数据模式不符的基金代码，请检查后重新提交。") from exc
+        return {"conditions": conditions}
 
     def analyze(self, state: FollowupState) -> dict:
-        return {"result": self.service.run(state["conditions"], parent_id=state["parent_id"])}
+        return {"result": self.service.run(
+            state["conditions"], parent_id=state["parent_id"], source_screening_id=state["source_screening_id"],
+        )}
 
     def follow_up(self, request: FollowupRequest) -> FollowupResult:
-        current = self.service.get(request.previous_id).conditions if request.previous_id else request.conditions
+        previous = self.service.get(request.previous_id) if request.previous_id else None
+        current = previous.conditions if previous else request.conditions
         if current is None:
             raise FollowupError("请先运行一次基金对比。")
         result = self.workflow.invoke({
             "message": request.message,
             "conditions": current,
             "parent_id": request.previous_id,
+            "source_screening_id": previous.source_screening_id if previous else None,
         })["result"]
         return FollowupResult(
             message=f"已按{PERIOD_LABELS[result.conditions.period]}重新分析 {len(result.funds)} 只基金。",

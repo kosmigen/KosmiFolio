@@ -23,14 +23,29 @@ class FundSeries:
 
 def months_before(day: date, months: int) -> date:
     year, month = divmod(day.year * 12 + day.month - 1 - months, 12)
+    if year < 1:
+        raise InsufficientData("所选截止日过早，请重新选择。")
     return date(year, month + 1, min(day.day, monthrange(year, month + 1)[1]))
 
 
+def valid_points(fund: FundSeries) -> dict[date, float]:
+    return {day: nav for day, nav in fund.points.items() if isfinite(nav) and nav > 0}
+
+
+def interval_metrics(points: dict[date, float], dates: list[date]) -> tuple[list[float], float]:
+    first = peak = points[dates[0]]
+    worst_drawdown = 0.0
+    changes = []
+    for day in dates:
+        value = points[day]
+        peak = max(peak, value)
+        worst_drawdown = min(worst_drawdown, value / peak - 1)
+        changes.append(round((value / first - 1) * 100, 4))
+    return changes, round(worst_drawdown * 100, 4)
+
+
 def compare_series(series: list[FundSeries], period: str, as_of: date | None = None) -> dict:
-    cleaned = [
-        {day: nav for day, nav in fund.points.items() if isfinite(nav) and nav > 0}
-        for fund in series
-    ]
+    cleaned = [valid_points(fund) for fund in series]
     if not cleaned or any(not points for points in cleaned):
         raise InsufficientData("至少一只基金没有可用的净值记录。")
 
@@ -51,24 +66,21 @@ def compare_series(series: list[FundSeries], period: str, as_of: date | None = N
         warnings.append("部分基金的历史净值未覆盖整个区间，结果以共同日期为准。")
     if dates[-1] < requested_end:
         warnings.append("最新共同净值日期早于所选截止日。")
-    if any(fund.stale for fund in series):
-        warnings.append("数据源暂不可用，部分基金使用了最近一次成功获取的缓存。")
+    stale_codes = [fund.code for fund in series if fund.stale]
+    if stale_codes:
+        warnings.append(f"数据源暂不可用，基金 {'、'.join(stale_codes)} 使用了过期缓存。")
 
     funds = []
     for fund, points in zip(series, cleaned, strict=True):
-        first = peak = points[dates[0]]
-        worst_drawdown = 0.0
-        changes = []
-        for day in dates:
-            value = points[day]
-            peak = max(peak, value)
-            worst_drawdown = min(worst_drawdown, value / peak - 1)
-            changes.append(round((value / first - 1) * 100, 4))
+        changes, drawdown = interval_metrics(points, dates)
+        available = sum(requested_start <= day <= requested_end for day in points)
         funds.append({
             "fund_code": fund.code,
             "fund_name": fund.name,
             "nav_change_pct": changes[-1],
-            "max_drawdown_pct": round(worst_drawdown * 100, 4),
+            "max_drawdown_pct": drawdown,
+            "excluded_dates_count": available - len(dates),
+            "stale": fund.stale,
             "latest_nav": points[dates[-1]],
             "values": changes,
             "source": fund.source,

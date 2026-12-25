@@ -15,13 +15,17 @@ class AnalysisService:
         self.repository = repository
         self.funds = funds
 
-    def run(self, conditions: AnalysisConditions, *, save: bool = True, parent_id: str | None = None) -> AnalysisResult:
+    def run(
+        self, conditions: AnalysisConditions, *, save: bool = True, parent_id: str | None = None,
+        source_screening_id: str | None = None,
+    ) -> AnalysisResult:
         result = AnalysisResult(
             conditions=conditions,
             **self.funds.compare(conditions),
             id=uuid4().hex if save else None,
             created_at=datetime.now(UTC) if save else None,
             parent_id=parent_id,
+            source_screening_id=source_screening_id,
         )
         if save:
             self.repository.save_analysis(result.model_dump(mode="json"))
