@@ -19,7 +19,9 @@ const emit = defineEmits<{ navigate: [] }>()
     @visible-change="visible = $event"
   >
     <CSidebarHeader class="border-bottom">
-      <CSidebarBrand class="fw-semibold">KosmiFolio</CSidebarBrand>
+      <CSidebarBrand>
+        <img src="/mark.svg" width="32" height="32" alt="KosmiFolio" />
+      </CSidebarBrand>
       <CCloseButton class="d-lg-none" dark aria-label="关闭菜单" @click="visible = false" />
     </CSidebarHeader>
     <CSidebarNav aria-label="工作台导航">

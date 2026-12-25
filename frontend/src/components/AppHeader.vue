@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Adapted from CoreUI Free Vue Admin Template v5.6.0. See frontend/public/licenses/coreui.txt.
-import { cilMenu } from '@coreui/icons'
+import { cilHome, cilMenu } from '@coreui/icons'
 import { CIcon } from '@coreui/icons-vue'
 import { CBreadcrumb, CBreadcrumbItem, CContainer, CHeader, CHeaderToggler } from '@coreui/vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -26,7 +26,10 @@ const router = useRouter()
         <RouterLink class="text-reset text-decoration-none" :to="{ name: route.name }">{{ route.meta.title }}</RouterLink>
       </h1>
       <CBreadcrumb v-else class="mb-0" aria-label="当前位置">
-        <CBreadcrumbItem :href="router.resolve({ name: 'compare' }).href">KosmiFolio</CBreadcrumbItem>
+        <CBreadcrumbItem :href="router.resolve({ name: 'compare' }).href">
+          <CIcon :icon="cilHome" aria-hidden="true" />
+          <span class="visually-hidden">基金对比</span>
+        </CBreadcrumbItem>
         <CBreadcrumbItem active>{{ route.meta.title }}</CBreadcrumbItem>
       </CBreadcrumb>
       <div id="agent-actions" class="ms-auto" />
