@@ -24,7 +24,7 @@ class FundSeries:
 def months_before(day: date, months: int) -> date:
     year, month = divmod(day.year * 12 + day.month - 1 - months, 12)
     if year < 1:
-        raise InsufficientData("所选截止日过早，请重新选择。")
+        raise InsufficientData("区间超出可用日期范围，请缩短月数或调整截止日。")
     return date(year, month + 1, min(day.day, monthrange(year, month + 1)[1]))
 
 
@@ -56,7 +56,11 @@ def compare_series(series: list[FundSeries], period: str, as_of: date | None = N
         raise InsufficientData("这些基金在指定日期之前没有共同的净值记录。")
 
     requested_end = as_of or common_dates[-1]
-    requested_start = months_before(requested_end, PERIOD_MONTHS[period])
+    if period == "all":
+        requested_start = common_dates[0]
+    else:
+        months = int(period[:-1]) if period.endswith("m") else PERIOD_MONTHS[period]
+        requested_start = months_before(requested_end, months)
     dates = [day for day in common_dates if requested_start <= day <= requested_end]
     if len(dates) < 2:
         raise InsufficientData("所选区间内至少需要两个共同的净值日期。")

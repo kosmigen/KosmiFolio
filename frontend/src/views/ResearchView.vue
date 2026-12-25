@@ -3,8 +3,8 @@ import { CAlert, CBadge, CCard, CCardBody, CSpinner } from '@coreui/vue'
 import { computed, defineAsyncComponent, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  demoCodes, followUp, getAnalysis, getExample, getHealth, periodLabels, runAnalysis,
-  type AnalysisConditions, type AnalysisResult, type Period,
+  demoCodes, followUp, getAnalysis, getExample, getHealth, periodChoice, periodLabel, runAnalysis,
+  type AnalysisConditions, type AnalysisResult, type PeriodChoice,
 } from '../api/analyses'
 import type { FundChoice } from '../api/research'
 import AnalysisFilters from '../components/AnalysisFilters.vue'
@@ -17,23 +17,25 @@ const router = useRouter()
 const filters = ref<InstanceType<typeof AnalysisFilters>>()
 const funds = ref<FundChoice[]>([])
 const asOf = ref('')
-const period = ref<Period>('1y')
+const period = ref<PeriodChoice>('1y')
+const months = ref<number | string>('')
 const result = shallowRef<AnalysisResult>()
 const pending = ref(false)
 const modelEnabled = ref(false)
 const error = ref('')
 const messages = ref<ChatMessage[]>([])
 const demo = computed(() => funds.value.length ? demoCodes.includes(funds.value[0].code) : result.value?.conditions.mode === 'demo')
+const validPeriod = computed(() => period.value !== 'custom' || /^[1-9][0-9]{0,5}$/.test(String(months.value)))
 const form = computed<AnalysisConditions>(() => ({
   fund_codes: funds.value.map(fund => fund.code),
-  period: period.value,
+  period: period.value === 'custom' ? `${Number(months.value)}m` : period.value,
   as_of: asOf.value || null,
   mode: demo.value ? 'demo' : 'live',
 }))
 const draft = computed(() => {
   const conditions = result.value?.conditions
   return conditions && (form.value.fund_codes.join() !== conditions.fund_codes.join()
-    || period.value !== conditions.period || asOf.value !== (conditions.as_of ?? ''))
+    || form.value.period !== conditions.period || asOf.value !== (conditions.as_of ?? ''))
 })
 const displayTime = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -47,6 +49,7 @@ function reset() {
   filters.value?.hide()
   funds.value = []
   period.value = '1y'
+  months.value = ''
   asOf.value = ''
   error.value = ''
   messages.value = []
@@ -63,7 +66,9 @@ function showResult(analysis: AnalysisResult, syncForm = true) {
   if (syncForm) {
     filters.value?.hide()
     funds.value = analysis.funds.map(fund => ({ code: fund.fund_code, name: fund.fund_name }))
-    period.value = analysis.conditions.period
+    const value = analysis.conditions.period
+    period.value = periodChoice(value)
+    if (period.value === 'custom') months.value = Number(value.slice(0, -1))
     asOf.value = analysis.conditions.as_of ?? ''
   }
 }
@@ -73,6 +78,10 @@ async function submit(action: 'compare' | 'preview' | 'chat', message = '') {
   const current = action === 'chat' ? result.value : undefined
   const conditions = current?.conditions ?? form.value
   if (action !== 'preview' && !conditions.fund_codes.length) return
+  if (action !== 'preview' && !current && !validPeriod.value) {
+    error.value = '请输入有效的正整数月数。'
+    return
+  }
   pending.value = true
   error.value = ''
   if (message) messages.value.push({ role: 'user', text: message })
@@ -125,7 +134,7 @@ onMounted(() => {
   <div class="research-space">
     <section class="research-form">
       <AnalysisFilters ref="filters" v-model:funds="funds" v-model:as-of="asOf" v-model:period="period"
-        :busy="pending" :has-result="!!result" :demo="demo"
+        v-model:months="months" :valid-period="validPeriod" :busy="pending" :has-result="!!result" :demo="demo"
         @analyze="submit('compare')" @preview="submit('preview')" @restart="restart" />
       <CAlert v-if="error" color="danger" class="mt-3 mb-0">{{ error }}</CAlert>
     </section>
@@ -149,7 +158,7 @@ onMounted(() => {
           <details class="small text-body-secondary mt-3">
             <summary>数据来源</summary>
             <div class="my-2">
-              {{ periodLabels[result.conditions.period] }} · 申请区间 {{ result.requested_start }} 至 {{ result.requested_end }}
+              {{ periodLabel(result.conditions.period) }} · 申请区间 {{ result.requested_start }} 至 {{ result.requested_end }}
               · {{ result.dates.length }} 个共同净值日 · 不含现金分红
             </div>
             <ul class="mb-0 ps-3">

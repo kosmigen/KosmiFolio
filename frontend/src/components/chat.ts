@@ -1,4 +1,4 @@
-import { periodLabels, type AnalysisResult } from '../api/analyses'
+import { periodLabel, type AnalysisResult } from '../api/analyses'
 import type { ScreeningResult } from '../api/research'
 
 interface ReportRow {
@@ -25,7 +25,7 @@ export type ChatMessage =
 export function reportFor(snapshot: AnalysisResult | ScreeningResult): Report {
   const screening = 'coverage_tolerance_days' in snapshot
   const items = screening ? snapshot.funds.filter(item => item.status === 'selected') : snapshot.funds
-  const period = periodLabels[snapshot.conditions.period]
+  const period = periodLabel(snapshot.conditions.period)
   const notes: string[] = []
   if (screening) {
     const missing = snapshot.funds.filter(item => item.status === 'insufficient').length

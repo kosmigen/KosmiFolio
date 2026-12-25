@@ -8,6 +8,7 @@ from ..funds.provider import DEMO_CODES
 
 FundCode = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9]{6}$")]
 Period = Literal["3m", "6m", "1y", "3y"]
+ComparisonPeriod = Annotated[str, StringConstraints(pattern=r"^(all|1y|3y|[1-9][0-9]{0,5}m)$")]
 DataMode = Literal["live", "demo"]
 
 
@@ -15,7 +16,7 @@ class StoredConditions(BaseModel):
     """The shape saved before reserved code checks were introduced."""
 
     fund_codes: list[FundCode] = Field(min_length=1)
-    period: Period = "1y"
+    period: ComparisonPeriod = "1y"
     as_of: date | None = None
     mode: DataMode = "live"
 

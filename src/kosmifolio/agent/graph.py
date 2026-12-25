@@ -3,10 +3,10 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ValidationError
 
-from ..analyses.schemas import AnalysisConditions, AnalysisResult, FollowupRequest, FollowupResult, Period, StoredConditions
+from ..analyses.schemas import AnalysisConditions, AnalysisResult, ComparisonPeriod, FollowupRequest, FollowupResult, StoredConditions
 from ..analyses.service import AnalysisService
 from ..config import Settings
-from .rules import PERIOD_LABELS, FollowupEdit, parse_followup
+from .rules import FollowupEdit, parse_followup, period_label
 
 
 class FollowupError(ValueError):
@@ -18,7 +18,7 @@ class ModelUnavailable(RuntimeError):
 
 
 class ModelEdit(BaseModel):
-    period: Period | None
+    period: ComparisonPeriod | None
     remove_positions: list[int]
 
 
@@ -61,6 +61,7 @@ class ResearchAgent:
             try:
                 command = self.model.invoke([
                     ("system", "你只负责从用户要求中提取对当前基金比较的修改。允许变更区间，或按序号移除基金。"
+                     "成立以来用 all，按月用正整数加 m，例如 18m。近一年和近三年分别用 1y 和 3y。"
                      "序号从 1 开始。只提取明确要求的修改。其他请求返回 period=null 和空列表。"
                      f"当前区间为 {current.period}，当前基金数量为 {len(current.fund_codes)}。"),
                     ("human", message),
@@ -102,6 +103,6 @@ class ResearchAgent:
             "source_screening_id": previous.source_screening_id if previous else None,
         })["result"]
         return FollowupResult(
-            message=f"已按{PERIOD_LABELS[result.conditions.period]}重新分析 {len(result.funds)} 只基金。",
+            message=f"已按{period_label(result.conditions.period)}重新分析 {len(result.funds)} 只基金。",
             analysis=result,
         )

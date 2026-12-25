@@ -4,7 +4,7 @@ import {
   CTableHead, CTableHeaderCell, CTableRow,
 } from '@coreui/vue'
 import { onMounted, ref, shallowRef } from 'vue'
-import { periodLabels } from '../api/analyses'
+import { periodLabel } from '../api/analyses'
 import { getHistory, type HistoryEntry } from '../api/research'
 
 const history = shallowRef<HistoryEntry[]>([])
@@ -59,7 +59,7 @@ onMounted(async () => {
               </RouterLink>
             </CTableHeaderCell>
             <CTableDataCell>
-              {{ periodLabels[item.conditions.period] }} · {{ item.kind === 'screening' ? item.requested_end : item.effective_end }}
+              {{ periodLabel(item.conditions.period) }} · {{ item.kind === 'screening' ? item.requested_end : item.effective_end }}
             </CTableDataCell>
             <CTableDataCell>
               <CBadge :color="item.conditions.mode === 'demo' ? 'secondary' : 'success'">

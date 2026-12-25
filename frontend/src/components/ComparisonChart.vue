@@ -31,6 +31,8 @@ let highlighted: string | undefined
 function draw() {
   if (!chart || !chartElement.value) return
   const style = getComputedStyle(chartElement.value)
+  const { effective_start: start, effective_end: end } = props.analysis
+  const showYear = Date.parse(end) - Date.parse(start) > 366 * 86_400_000
   const coreui = (token: string) => style.getPropertyValue('--cui-' + token).trim()
   const option: EChartsCoreOption = {
     animation: false,
@@ -54,7 +56,7 @@ function draw() {
       axisTick: { show: false },
       axisLabel: {
         color: coreui('secondary-color'), hideOverlap: true,
-        formatter: (value: string) => props.analysis.conditions.period === '3y' ? value.slice(0, 7) : value.slice(5),
+        formatter: (value: string) => showYear ? value.slice(0, 7) : value.slice(5),
       },
     },
     yAxis: {
