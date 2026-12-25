@@ -8,7 +8,7 @@ KosmiFolio 的界面由 Vue 3、TypeScript 和 CoreUI 组成，ECharts 绘制净
 | --- | --- |
 | [页面](../frontend/src/views/) · [路由](../frontend/src/router.ts) | 基金对比、自选基金池、条件筛选和分析记录。 |
 | [组件](../frontend/src/components/) | [基金选择器](../frontend/src/components/FundPicker.vue)合并检索、批量添加、自选和最近对比。[对比图表](../frontend/src/components/ComparisonChart.vue)为曲线和指标表共用同一套[颜色和线型](../frontend/src/components/fundColors.ts)，在页面内处理高亮、显隐与放大。对比与筛选共用[研究助手](../frontend/src/components/ChatPanel.vue)和[回复卡片数据](../frontend/src/components/chat.ts)。 |
-| [布局](../frontend/src/layouts/) · [样式](../frontend/src/styles/coreui.scss) | CoreUI 页面外壳与主题。侧栏和浏览器标签页共用[品牌图标](../frontend/public/mark.svg)。[模板许可](../frontend/public/licenses/coreui.txt)。 |
+| [布局](../frontend/src/layouts/) · [样式](../frontend/src/styles/coreui.scss) | CoreUI 页面外壳与主题。侧栏并排展示[品牌图标](../frontend/public/mark.svg)和[手绘字标](../frontend/src/assets/wordmark.svg)，浏览器标签页仅使用图标。[模板许可](../frontend/public/licenses/coreui.txt)。 |
 | [analyses.ts](../frontend/src/api/analyses.ts) · [research.ts](../frontend/src/api/research.ts) | 前者含通用请求和对比类型，后者封装自选、筛选和合并历史。与后端模型手工对应。 |
 | [main.py](../src/kosmifolio/main.py) · [config.py](../src/kosmifolio/config.py) | 组装共享服务，映射异常，读取环境配置。 |
 | [api](../src/kosmifolio/api/) · [analyses](../src/kosmifolio/analyses/) | HTTP 路由、对比输入输出、统一执行和快照读取。 |

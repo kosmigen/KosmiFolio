@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 198 42">
+  <title>KosmiFolio</title>
+  <g transform="translate(5 0) skewX(-7)" fill="none" stroke="#fff" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 7 6 33M20 6 5 21 20 35" stroke-width="8.5"/>
+    <ellipse cx="33" cy="23" rx="6.2" ry="8" transform="rotate(14 33 23)"/>
+    <path d="M58 17C48 12 42 23 53 25S58 39 47 33" stroke-width="6.8"/>
+    <path d="M67 34 66 15M67 23C69 11 79 10 78 23L78 32M78 22C81 10 90 12 90 23L90 35"/>
+    <path d="M99 17 100 32"/>
+    <circle cx="98" cy="7" r="4.5" fill="#fff" stroke="none"/>
+    <g stroke="#8affda">
+      <path d="M110 35 109 9 126 6M110 22 122 20" stroke-width="8.5"/>
+      <ellipse cx="136" cy="25" rx="6.3" ry="8.1" transform="rotate(-12 136 25)"/>
+      <path d="M152 6 153 32M163 18 164 34"/>
+      <circle cx="163" cy="8" r="4.5" fill="#8affda" stroke="none"/>
+      <ellipse cx="180" cy="23" rx="6.8" ry="8.6" transform="rotate(18 180 23)"/>
+    </g>
+  </g>
+</svg>

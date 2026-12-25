@@ -19,8 +19,9 @@ const emit = defineEmits<{ navigate: [] }>()
     @visible-change="visible = $event"
   >
     <CSidebarHeader class="border-bottom">
-      <CSidebarBrand>
-        <img src="/mark.svg" width="32" height="32" alt="KosmiFolio" />
+      <CSidebarBrand class="brand">
+        <img src="/mark.svg" width="32" height="32" alt="" />
+        <img class="wordmark" src="../assets/wordmark.svg" width="119" height="25" alt="KosmiFolio" />
       </CSidebarBrand>
       <CCloseButton class="d-lg-none" dark aria-label="关闭菜单" @click="visible = false" />
     </CSidebarHeader>
@@ -48,3 +49,13 @@ const emit = defineEmits<{ navigate: [] }>()
     </CSidebarNav>
   </CSidebar>
 </template>
+
+<style scoped>
+.brand { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.wordmark { min-width: 0; height: auto; }
+@media (max-width: 991.98px) {
+  .sidebar-header { padding-inline: .75rem; }
+  .brand { margin-right: .375rem; }
+  .brand img:first-child { width: 26px; height: 26px; }
+}
+</style>
